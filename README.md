@@ -127,6 +127,28 @@ SHOW THE MOTIONS                                       [MotionsBoard, MotionDeta
 - Enough ayes or nays decide a motion even after its voting period ends, so "Passing" and "Rejected"
   are checked before "Expired".
 
+## Tests
+
+```console
+yarn test:ci
+```
+
+Takes a few seconds and needs no network. CI runs them on every pull request.
+
+| File | What it checks |
+|---|---|
+| `src/utils/__tests__/motions.test.js` | Names, effects and status of motions, limits of the threshold and the deadline, the roll call |
+| `src/utils/__tests__/pendingTasks.test.js` | Who is asked to do what on the dashboard, and in which order |
+| `src/utils/__tests__/republicLive.test.js` | Scheduled calls, payments and weekly figures, including missing values |
+| `src/hooks/__tests__/dashboardHooks.test.js` | What the dashboard fetches and for whom, and how it recognises a failed request |
+| `src/components/RepublicLive/__tests__/`, `src/components/PendingTasks/__tests__/` | Messages for empty lists, links of the rows |
+| `src/components/WalletCongresSenate/__tests__/motionHooks.test.js` | Which buttons a member gets, and titles of referenda |
+| `src/components/Feed/__tests__/`, `src/components/Layout/*/__tests__/` | The Ledger dashboard, the sidebar and the header |
+| `src/api/__tests__/`, `src/utils/__tests__/networkHelpers.test.js` | Calls to the backend and switching between networks |
+
+**Not covered:** live data from the chain, signing in a wallet, and how the pages look. Most other
+screens have no tests. Check them by hand with `npm run dev`.
+
 ## Default wallets
 
 You can add the following to the polkadotjs browser extension to use them

@@ -12,11 +12,13 @@ module.exports = {
         '@babel/plugin-proposal-optional-chaining',
         // Needed to transform @polkadot/types-codec, which uses static class
         // blocks, when it is pulled into a test bundle.
-        '@babel/plugin-transform-class-static-block',
+        '@babel/plugin-proposal-class-static-block',
       ],
     }],
   },
   moduleNameMapper: {
+    // Node cannot load antd's ES modules directly; `lib` holds the same components as CommonJS.
+    '^antd/es/(.*)$': 'antd/lib/$1',
     '\\.(scss|sass|css)$': 'identity-obj-proxy',
     '\\.svg$': '<rootDir>/src/__mocks__/fileMock.js',
     '\\.(png|jpg|gif|ico)$': '<rootDir>/src/__mocks__/fileMock.js',
