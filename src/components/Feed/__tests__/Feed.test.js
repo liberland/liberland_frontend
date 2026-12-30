@@ -16,6 +16,11 @@ jest.mock('react-router-dom', () => ({
   useHistory: () => ({ push: mockPush }),
 }));
 
+// The Ledger design language. The State one draws a dashboard of its own.
+jest.mock('../../AntdProvider', () => ({
+  useModeContext: () => ({ isStateDesign: false }),
+}));
+
 import { useSelector } from 'react-redux';
 import Feed from '../index';
 
