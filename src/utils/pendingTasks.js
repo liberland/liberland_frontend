@@ -1,157 +1,183 @@
-import { blocksToText, motionTitle, readMotion } from './motions';
+/*
+ * The task list on the dashboard: what is waiting for this person.
+ *
+ * Each function below looks at one kind of data and returns a list of tasks.
+ * A task is listed only if the person can act on it and has not done so yet.
+ * Used by hooks/usePendingTasks.js, which fetches the data. Nothing here
+ * fetches or changes anything.
+ *
+ * A task is a plain object:
+ *   key        unique id for React
+ *   kind       what is asked of the person, e.g. "Your vote"
+ *   urgency    one of URGENCY, used for sorting
+ *   title      what it is about
+ *   context    where it comes from, e.g. "Congress motion #89"
+ *   detail     one more sentence
+ *   timeLeft   time to the deadline as text, or null
+ *   blocksLeft blocks to the deadline, or null when there is none or it is unknown
+ *   route      page that opens when the row is clicked
+ */
+import {
+  blocksToText, blocksUntil, motionTitle, readMotion,
+} from './motions';
 import router from '../router';
 
-/*
- * What is waiting for this citizen, right now.
- *
- * Everything the dApp asks of a person — a referendum open for their vote, a
- * motion they sit on, an election running out, a contract unsigned — lived on
- * a different screen, and nothing told them it was there. You had to go
- * looking, which means you only found it if you already knew.
- *
- * This derives that list from the store the rest of the app already fills. It
- * is deliberately pure: a task is a plain object, so both design languages
- * render the same reading and the rules can be tested without a chain.
- *
- * A task is only listed when it is genuinely this person's to do. "There are
- * open referenda" is news; "you have not voted on this one" is a task. The
- * difference is the whole point, so every provider here filters by what the
- * person has already done.
- */
-
-/** Ordering, not decoration: what will be gone soonest comes first. */
+/** Sorting groups. The lowest number is shown first. */
 export const URGENCY = {
-  closing: 0, // decided, waiting only to be carried out
-  vote: 1, // open and waiting on this person
-  sign: 2, // waiting on this person, no deadline on chain
+  closing: 0, // the vote is decided, someone has to close it
+  vote: 1, // the vote is open and this person has not voted
+  sign: 2, // a signature is missing; the chain sets no deadline for it
 };
 
-/* A block count below which something is worth calling out as closing. */
-const SOON_BLOCKS = 14400; // one day at six seconds
+/** Blocks in one day at six seconds per block. A nearer deadline is highlighted. */
+const SOON_BLOCKS = 14400;
 
+/** How each chamber is named and where its motions are. */
+const CHAMBERS = {
+  congress: { name: 'Congress', motionsRoute: router.congress.motions },
+  senate: { name: 'Senate', motionsRoute: router.senate.motions },
+};
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+/** An address as text. The chain library gives an object, other sources give text. */
 const addressOf = (entry) => entry?.toString?.() ?? String(entry ?? '');
 
-/* Chain numbers arrive as codec types; a plain number may arrive too. */
+/** A number from the chain library's object or from a plain number, otherwise null. */
 const numberOf = (value) => value?.toNumber?.() ?? (typeof value === 'number' ? value : null);
 
-/** Has this account already voted on the motion either way? */
-function hasVotedOnMotion(motion, walletAddress) {
-  if (!walletAddress) return false;
-  return motion.ayes.some((a) => addressOf(a) === walletAddress)
-    || motion.nays.some((a) => addressOf(a) === walletAddress);
+/** True when the address is in the list. */
+const includesAddress = (accounts, address) => accounts.some((account) => addressOf(account) === address);
+
+// ---------------------------------------------------------------------------
+// 1.2 Turn the data into tasks: motions
+// ---------------------------------------------------------------------------
+
+/** The task for a decided motion. It has no effect on the chain until a member closes it. */
+function closeMotionTask(motion, chamber) {
+  const { name, motionsRoute } = CHAMBERS[chamber];
+  const passed = motion.isClosable;
+  return {
+    key: `${chamber}-close-${motion.hash}`,
+    kind: passed ? 'Close & execute' : 'Close motion',
+    urgency: URGENCY.closing,
+    title: motion.title,
+    context: `${name} motion #${motion.index}`,
+    detail: passed
+      ? `${motion.ayes.length} of ${motion.threshold} ayes reached — nothing happens until it is closed`
+      : 'Rejected by enough members — close it to clear the board',
+    timeLeft: motion.timeLeft,
+    blocksLeft: motion.blocksLeft,
+    route: `${motionsRoute}/${motion.hash}`,
+  };
+}
+
+/** The task for an open motion this member has not voted on. */
+function voteOnMotionTask(motion, chamber) {
+  const { name, motionsRoute } = CHAMBERS[chamber];
+  return {
+    key: `${chamber}-vote-${motion.hash}`,
+    kind: 'Your vote',
+    urgency: URGENCY.vote,
+    title: motion.title,
+    context: `${name} motion #${motion.index}`,
+    detail: `${motion.ayes.length} aye · ${motion.nays.length} nay · ${motion.threshold} needed`,
+    timeLeft: motion.timeLeft,
+    blocksLeft: motion.blocksLeft,
+    route: `${motionsRoute}/${motion.hash}`,
+  };
 }
 
 /**
- * Motions of one chamber that want something from a member of it.
+ * Tasks from the motions of one chamber. Only its members can vote or close, so
+ * anyone else gets an empty list.
  *
- * Two different things can be wanted, and conflating them is why the motions
- * screen used to be unreadable: a motion still open wants a vote, a motion
- * already decided wants someone to close it so it actually happens. Both are
- * only ever asked of members, so a non-member gets nothing here.
+ * @param motions raw motions from the store
+ * @param chamber 'congress' or 'senate'
  */
 export function motionTasks({
   motions, isMember, walletAddress, currentBlock, chamber,
 }) {
   if (!isMember || !motions?.length) return [];
-  const motionsRoute = chamber === 'senate' ? router.senate.motions : router.congress.motions;
-  const house = chamber === 'senate' ? 'Senate' : 'Congress';
 
-  return motions.reduce((tasks, raw) => {
-    const motion = readMotion(raw, currentBlock);
+  return motions
+    .map((raw) => readMotion(raw, currentBlock))
+    .map((motion) => {
+      // Decided comes first: closing is wanted even from a member who has voted.
+      if (motion.isClosable || motion.isClosableNaye) return closeMotionTask(motion, chamber);
 
-    // Decided: the vote is over, it now needs carrying out. Any member can.
-    if (motion.isClosable || motion.isClosableNaye) {
-      tasks.push({
-        key: `${chamber}-close-${motion.hash}`,
-        kind: motion.isClosable ? 'Close & execute' : 'Close motion',
-        urgency: URGENCY.closing,
-        title: motion.title,
-        context: `${house} motion #${motion.index}`,
-        detail: motion.isClosable
-          ? `${motion.ayes.length} of ${motion.threshold} ayes reached — nothing happens until it is closed`
-          : 'Rejected by enough members — close it to clear the board',
-        timeLeft: motion.timeLeft,
-        blocksLeft: motion.blocksLeft,
-        route: `${motionsRoute}/${motion.hash}`,
-      });
-      return tasks;
-    }
+      const hasVoted = includesAddress([...motion.ayes, ...motion.nays], walletAddress);
+      if (motion.hasExpired || hasVoted) return null;
 
-    if (motion.hasExpired || hasVotedOnMotion(motion, walletAddress)) return tasks;
-
-    tasks.push({
-      key: `${chamber}-vote-${motion.hash}`,
-      kind: 'Your vote',
-      urgency: URGENCY.vote,
-      title: motion.title,
-      context: `${house} motion #${motion.index}`,
-      detail: `${motion.ayes.length} aye · ${motion.nays.length} nay · ${motion.threshold} needed`,
-      timeLeft: motion.timeLeft,
-      blocksLeft: motion.blocksLeft,
-      route: `${motionsRoute}/${motion.hash}`,
-    });
-    return tasks;
-  }, []);
+      return voteOnMotionTask(motion, chamber);
+    })
+    .filter(Boolean);
 }
 
+// ---------------------------------------------------------------------------
+// 1.2 Turn the data into tasks: referenda
+// ---------------------------------------------------------------------------
+
 /**
- * Referenda this citizen has not voted on.
+ * One task for each open referendum the person has not voted in.
  *
- * Someone who has delegated their political power is not being asked: their
- * delegate votes for them, and listing it as a task would be telling them to
- * do something they have already decided not to do.
+ * @param isDelegating true when someone else votes on this person's behalf.
+ *   They are then not asked to vote at all.
  */
 export function referendumTasks({
   referendums, walletAddress, isDelegating, currentBlock,
 }) {
   if (isDelegating || !referendums?.length || !walletAddress) return [];
 
-  return referendums.reduce((tasks, referendum) => {
-    const voted = [...(referendum.allAye || []), ...(referendum.allNay || [])]
-      .some(({ accountId }) => addressOf(accountId) === walletAddress);
-    if (voted) return tasks;
+  return referendums
+    .map((referendum) => {
+      const voters = [...(referendum.allAye || []), ...(referendum.allNay || [])]
+        .map(({ accountId }) => accountId);
+      if (includesAddress(voters, walletAddress)) return null;
 
-    const endBlock = numberOf(referendum.status?.end);
-    const blocksLeft = endBlock != null && currentBlock != null
-      ? endBlock - Number(currentBlock)
-      : null;
-    if (blocksLeft != null && blocksLeft <= 0) return tasks;
+      const blocksLeft = blocksUntil(numberOf(referendum.status?.end), currentBlock);
+      if (blocksLeft != null && blocksLeft <= 0) return null;
 
-    const hash = referendum.imageHash?.toString?.() ?? '';
-    const number = numberOf(referendum.index);
-    tasks.push({
-      key: `referendum-${hash || number}`,
-      kind: 'Your vote',
-      urgency: URGENCY.vote,
-      title: motionTitle(referendum.image?.proposal),
-      context: `Referendum #${numberOf(referendum.index) ?? '?'}`,
-      detail: 'Open to every citizen — your merits decide it',
-      timeLeft: blocksToText(blocksLeft),
-      blocksLeft,
-      route: hash
-        ? router.voting.referendumItem.replace(':referendumHash', hash)
-        : router.voting.referendum,
-    });
-    return tasks;
-  }, []);
+      const hash = referendum.imageHash?.toString?.() ?? '';
+      const number = numberOf(referendum.index);
+      return {
+        key: `referendum-${hash || number}`,
+        kind: 'Your vote',
+        urgency: URGENCY.vote,
+        title: motionTitle(referendum.image?.proposal),
+        context: `Referendum #${number ?? '?'}`,
+        detail: 'Open to every citizen — your merits decide it',
+        timeLeft: blocksToText(blocksLeft),
+        blocksLeft,
+        // The page of a single referendum is found by hash. Without one, open the list.
+        route: hash
+          ? router.voting.referendumItem.replace(':referendumHash', hash)
+          : router.voting.referendum,
+      };
+    })
+    .filter(Boolean);
 }
 
+// ---------------------------------------------------------------------------
+// 1.2 Turn the data into tasks: the Congress election
+// ---------------------------------------------------------------------------
+
 /**
- * The Congress election, if this citizen has not voted in it.
+ * A list with the election task, or an empty list when someone has already
+ * ranked candidates, nobody is standing, or the end of the term is not known.
  *
- * Elections-phragmen runs on a fixed term: the count happens at every multiple
- * of the term length, so what is left of the current term is what is left to
- * vote in. A citizen who has already ranked candidates is not listed — they
- * can still change their ranking, but nothing is waiting on them.
+ * @param myVotes candidates this person has ranked
  */
 export function electionTask({
   electionsInfo, candidates, myVotes, currentBlock,
 }) {
   const termDuration = numberOf(electionsInfo?.termDuration);
   if (!termDuration || currentBlock == null) return [];
-  if (myVotes?.length) return [];
-  if (!candidates?.length) return [];
+  if (myVotes?.length || !candidates?.length) return [];
 
+  // The chain counts the votes at every multiple of the term length.
   const blocksLeft = termDuration - (Number(currentBlock) % termDuration);
   return [{
     key: 'congress-election',
@@ -166,46 +192,51 @@ export function electionTask({
   }];
 }
 
-/**
- * Contracts this citizen is a party to and has not signed.
- *
- * The chain records each party's signature separately, so a contract is
- * waiting on exactly the parties missing from that list.
- */
+// ---------------------------------------------------------------------------
+// 1.2 Turn the data into tasks: contracts
+// ---------------------------------------------------------------------------
+
+/** One task for each contract the person is a party to and has not signed. */
 export function contractTasks({ myContracts, walletAddress }) {
   if (!myContracts?.length || !walletAddress) return [];
 
-  return myContracts.reduce((tasks, contract) => {
-    const isParty = (contract.parties || []).includes(walletAddress);
-    const hasSigned = (contract.partiesSignaturesList || []).includes(walletAddress);
-    if (!isParty || hasSigned) return tasks;
+  return myContracts
+    .map((contract) => {
+      const { contractId } = contract;
+      const parties = contract.parties || [];
+      const signed = contract.partiesSignaturesList || [];
+      // The list also holds contracts the person only created, and for judges all contracts.
+      if (!parties.includes(walletAddress) || signed.includes(walletAddress)) return null;
 
-    const missing = (contract.parties || []).length - (contract.partiesSignaturesList || []).length;
-    tasks.push({
-      key: `contract-${contract.contractId}`,
-      kind: 'Your signature',
-      urgency: URGENCY.sign,
-      title: `Contract #${contract.contractId}`,
-      context: 'You are a party to it',
-      detail: missing > 1
-        ? `${missing} parties have still to sign`
-        : 'Yours is the last signature it needs',
-      timeLeft: null,
-      blocksLeft: null,
-      route: router.contracts.item.replace(':id', contract.contractId),
-    });
-    return tasks;
-  }, []);
+      const missing = parties.length - signed.length;
+      return {
+        key: `contract-${contractId}`,
+        kind: 'Your signature',
+        urgency: URGENCY.sign,
+        title: `Contract #${contractId}`,
+        context: 'You are a party to it',
+        detail: missing > 1
+          ? `${missing} parties have still to sign`
+          : 'Yours is the last signature it needs',
+        timeLeft: null,
+        blocksLeft: null,
+        route: router.contracts.item.replace(':id', contractId),
+      };
+    })
+    .filter(Boolean);
 }
 
+// ---------------------------------------------------------------------------
+// 1.3 Put the most pressing first
+// ---------------------------------------------------------------------------
+
 /**
- * One list, in the order a person should deal with it: what needs carrying
- * out, then what is closing soonest, then everything else.
+ * Tasks sorted by urgency and then by the nearest deadline. Tasks without a
+ * deadline come last in their group. Returns a new list.
  */
 export function sortTasks(tasks) {
   return [...(tasks || [])].sort((a, b) => {
     if (a.urgency !== b.urgency) return a.urgency - b.urgency;
-    // A deadline beats no deadline; the nearer deadline beats the further.
     if (a.blocksLeft == null && b.blocksLeft == null) return 0;
     if (a.blocksLeft == null) return 1;
     if (b.blocksLeft == null) return -1;
@@ -213,14 +244,18 @@ export function sortTasks(tasks) {
   });
 }
 
-/** The deadline, as a person reads it. Null when the task has none. */
+// ---------------------------------------------------------------------------
+// 3. Draw: texts used by the PendingTasks component
+// ---------------------------------------------------------------------------
+
+/** The deadline as text, e.g. "1d 9h left". Null when the task has none. */
 export function deadlineText(task) {
   if (task?.blocksLeft == null) return null;
   if (task.blocksLeft <= 0) return 'Time is up';
   return `${blocksToText(task.blocksLeft)} left`;
 }
 
-/** True when a task is close enough to its deadline to be worth marking. */
+/** True when the deadline is still ahead but less than a day away. */
 export function isClosingSoon(task) {
   return task.blocksLeft != null && task.blocksLeft > 0 && task.blocksLeft <= SOON_BLOCKS;
 }

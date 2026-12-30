@@ -17,6 +17,14 @@ import useMotionActions from './useMotionActions';
 import { useModeContext } from '../../AntdProvider';
 import styles from './styles.module.scss';
 
+/**
+ * The card of one motion: its title, numbers, roll call and the buttons for members.
+ *
+ * @param proposal   hash of the proposal, as text
+ * @param proposalOf the proposed call, unwrapped
+ * @param voting     votes, threshold and end of the vote, unwrapped
+ * @param members    members of the chamber, for the roll call
+ */
 export default function Motion({
   proposal,
   proposalOf,
@@ -38,15 +46,12 @@ export default function Motion({
     isClosable, isClosableNaye, canVoteAye, canVoteNay,
   } = actions;
 
-  // The same reading both languages and the motion's own page use, so a
-  // motion cannot read "passing" on one screen and "voting" on another.
   const motion = readMotion({
     proposal, proposalOf, voting, membersCount,
   }, currentBlock);
   const title = useMotionTitle(motion);
 
-  // The State language draws a motion as a hairline card. Every decision
-  // above is shared, so only the markup differs.
+  // Both design languages share everything above. Only the drawing differs.
   if (isStateDesign) {
     return (
       <StateMotion

@@ -4,20 +4,20 @@ import notification from 'antd/es/notification';
 import styles from './styles.module.scss';
 
 /*
- * The tally of a motion, drawn the same way everywhere.
+ * The numbers of one motion: votes, threshold, time left and what happens if it
+ * passes. Also exports two small parts used beside it, the hash and the status.
  *
- * One seat, one cell: green for an aye, rust for a nay, an outline for a
- * member who has not voted. The threshold is marked on the bar itself, so
- * "4 of 7" is something you can see rather than something you have to work
- * out. Colour is never the only carrier — every figure is also written out.
- *
- * Both design languages use this; the colours come from the design tokens, so
- * it takes on whichever language is active without a second implementation.
+ * Used by the list of motions and by the motion card in both design languages.
  */
 
+/**
+ * One cell per member: in favour, against, or not voted, with a mark at the
+ * threshold. Screen readers get the same information as one sentence.
+ */
 function VoteBar({
   ayes, nays, seats, threshold,
 }) {
+  // More votes than seats is possible while the two numbers are out of step.
   const cells = Math.max(seats, ayes + nays, 1);
   const thresholdPercent = cells > 0 ? (threshold / cells) * 100 : 0;
 
@@ -53,6 +53,7 @@ VoteBar.propTypes = {
   threshold: PropTypes.number.isRequired,
 };
 
+/** The full hash of the proposal. A click copies it, without opening the row it is in. */
 export function MotionHash({ hash }) {
   const [api, contextHolder] = notification.useNotification();
   return (
@@ -77,6 +78,7 @@ export function MotionHash({ hash }) {
 
 MotionHash.propTypes = { hash: PropTypes.string.isRequired };
 
+/** The status as a coloured word. @param status one of MOTION_STATUS */
 export function MotionStatusTag({ status }) {
   return (
     <span
@@ -93,6 +95,7 @@ MotionStatusTag.propTypes = {
   status: PropTypes.shape({ key: PropTypes.string, label: PropTypes.string, hint: PropTypes.string }).isRequired,
 };
 
+/** @param showFateDetail true to add a sentence about the effect; the list leaves it out */
 function MotionSummary({ motion, showFateDetail }) {
   const {
     ayes, nays, seats, threshold, timeLeft, hasExpired, fate, index,

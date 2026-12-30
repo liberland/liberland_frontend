@@ -5,18 +5,14 @@ import { deadlineText, isClosingSoon } from '../../utils/pendingTasks';
 import styles from './styles.module.scss';
 
 /*
- * The list of what is waiting on this citizen.
+ * The task list on the dashboard.
  *
- * Written in design tokens only, so the one implementation reads correctly in
- * both the Ledger and the State language — the same reasoning as the motions
- * board. The heading and the surrounding frame belong to whichever screen is
- * hosting it, because the two languages open a block very differently.
- *
- * An empty list is stated plainly rather than hidden: "nothing is waiting on
- * you" is information a person came here for, and a panel that vanishes when
- * empty leaves them unsure whether it ran at all.
+ * It only draws. The tasks come from hooks/usePendingTasks.js, and the heading
+ * belongs to the screen that shows the list. Colours and fonts come from the
+ * design tokens, so it fits both design languages.
  */
 
+/** One task. The whole row works as a link, with the mouse and with Enter or Space. */
 function TaskRow({ task, onOpen }) {
   const when = deadlineText(task);
   const soon = isClosingSoon(task);
@@ -57,6 +53,10 @@ TaskRow.propTypes = {
   onOpen: PropTypes.func.isRequired,
 };
 
+/**
+ * @param isLoading true while no data has arrived yet
+ * @param limit     how many tasks to show; the rest are only counted
+ */
 function PendingTasks({
   tasks, isLoading, isSignedIn, limit,
 }) {
@@ -71,6 +71,7 @@ function PendingTasks({
     );
   }
 
+  // Tasks that are already known are shown even while others are still loading.
   if (isLoading && !tasks.length) {
     return <p className={styles.quiet} data-testid="pending-tasks-loading">Checking the chain…</p>;
   }

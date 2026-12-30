@@ -10,23 +10,18 @@ import Button from '../../Button/Button';
 import EmptyState from '../../EmptyState';
 import styles from './styles.module.scss';
 
-/*
- * One motion, on its own page.
+/**
+ * The page of one motion, found by the hash in the address.
  *
- * Until now a motion could only be read inside a list of all the others —
- * there was no way to open one, link to one, or send someone to one. The card
- * itself is the same component the list uses, so nothing about the vote is
- * reimplemented here; the page adds the way back and the exact end of the
- * voting period, which only matters when you are looking at a single motion.
+ * It draws the same card as the State overview and adds a way back and the block
+ * at which voting ends.
+ *
+ * @param loading true while the chamber's motions are being fetched
  */
 function MotionDetail({
   motions, loading, userIsMember, voteMotion, closeMotion, backPath, backLabel,
   members, chamber,
 }) {
-  // `motions` starts as an empty array, so "not found" and "not fetched yet"
-  // look identical. Claiming a motion is gone while its chamber is still
-  // loading is worse than waiting, especially on a deep link where this page
-  // is the first thing the app renders.
   const { proposalHash } = useParams();
   const history = useHistory();
   const currentBlock = useSelector(blockchainSelectors.blockNumber);
@@ -41,6 +36,7 @@ function MotionDetail({
     </Button>
   );
 
+  // The list is empty before it loads, so while loading a missing motion is not reported as gone.
   if (!found) {
     return (
       <div className={styles.page}>

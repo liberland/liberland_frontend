@@ -6,26 +6,25 @@ import ColorAvatar from '../../ColorAvatar';
 import styles from './styles.module.scss';
 
 /*
- * Who voted how on a motion, and who has not voted at all.
+ * The roll call of one motion: every member of the chamber and how they voted,
+ * including those who have not voted yet.
  *
- * A chamber's votes are public — that is most of the point of a chamber —
- * but the screen only showed the two lists of members who had voted. The
- * name a reader is usually looking for is the one in neither list: a member
- * who has said nothing while the clock runs down. That one is now on the
- * page with the rest.
- *
- * Tokens only, so the one implementation reads in both design languages.
+ * Shown in the motion card in both design languages. The list itself is put
+ * together by `rollCall` in utils/motions.js.
  */
 
+/** The vote is written out as well as coloured, for people who cannot tell the colours apart. */
 const LABEL = {
   aye: 'Aye',
   nay: 'Nay',
   none: 'Not voted',
 };
 
+/** @param motion result of `readMotion` */
 function RollCall({ motion, members, chamber }) {
   const { rows, counts } = rollCall(motion, members);
 
+  // The members have not arrived yet and nobody has voted.
   if (!rows.length) return null;
 
   const house = chamber === 'senate' ? 'Senate' : 'Congress';
