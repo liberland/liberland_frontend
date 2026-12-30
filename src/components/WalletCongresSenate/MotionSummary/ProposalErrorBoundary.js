@@ -2,19 +2,12 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import styles from './styles.module.scss';
 
-/*
- * Keeps one unreadable proposal from taking the whole screen with it.
+/**
+ * Catches an error while drawing the text of one proposal.
  *
- * The proposal renderers reach into a call's arguments by position and type.
- * A call shape they were not written for — a new pallet, an old motion, a
- * batch nested one level deeper than expected — throws during render, and
- * because the motions were rendered as one tree that blanked the entire page:
- * every other motion disappeared along with the one at fault.
- *
- * A motion whose body cannot be rendered is still worth showing. Its tally,
- * threshold, deadline and hash are read from the chain's own types and do not
- * depend on understanding the call at all, so they stay on screen and the
- * member can still see the vote and still act on it.
+ * The components that draw a call expect its arguments in a certain shape. A call
+ * they do not know can throw, and without this one such motion would blank the
+ * whole page. The votes and the hash do not depend on the call, so they stay.
  */
 class ProposalErrorBoundary extends React.Component {
   constructor(props) {

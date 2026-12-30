@@ -8,10 +8,7 @@ const initialState = {
 
 const financesReducer = handleActions(
   {
-    // These two were separate handlers for the same action. An object has
-    // one value per key, so the later one simply replaced the earlier and
-    // `loading` was never set to true at all — nothing could tell a request
-    // in flight from one that came back empty.
+    // The old figures are dropped, so a failed request leaves none behind.
     [financesActions.getFinances.call]: (state) => ({
       ...state,
       loading: true,

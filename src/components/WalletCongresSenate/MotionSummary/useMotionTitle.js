@@ -5,19 +5,14 @@ import { blockchainSelectors } from '../../../redux/selectors';
 import { decodeCall } from '../../../api/nodeRpcCall';
 import { motionTitle, referendumLookup } from '../../../utils/motions';
 
-/*
- * The motion's title, resolved through a preimage when it needs one.
+/**
+ * The title of a motion, including motions that start a referendum.
  *
- * A motion that puts a question to the citizens carries only the hash of that
- * question; the question itself lives in a preimage fetched separately. A
- * title derived from the call alone can therefore only name the hash, which
- * made every one of these motions read alike — "Put 0xf096…7f29 to
- * referendum" — while the act's real name sat in the details below it.
+ * Such a motion holds only the hash of the text the citizens will vote on. The
+ * text is stored separately on the chain as a "preimage" and has to be fetched.
+ * Until it arrives, the title shows the shortened hash.
  *
- * The preimage is usually already in the store, fetched for the body of the
- * card; it is asked for here as well, so a title does not depend on something
- * else having rendered first. Until it arrives the hash-based title stands,
- * which is honest rather than blank.
+ * @param motion result of `readMotion`
  */
 export default function useMotionTitle(motion) {
   const dispatch = useDispatch();
@@ -29,13 +24,14 @@ export default function useMotionTitle(motion) {
   const preimage = key ? preimages[key] : undefined;
 
   useEffect(() => {
-    // `preimage === undefined` means nothing has been asked for yet; a
-    // resolved None is an answer, and asking again would not change it.
+    // Only `undefined` means that no answer has arrived. When the chain has no such
+    // text, it answers with an empty value, and asking again would not help.
     if (lookup && preimage === undefined) {
       dispatch(blockchainActions.fetchPreimage.call({ hash: lookup.hash, len: lookup.len }));
     }
   }, [dispatch, lookup, preimage]);
 
+  // Decoding takes a moment. If the motion changes meanwhile, the old result is ignored.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -43,7 +39,7 @@ export default function useMotionTitle(motion) {
         const decoded = await decodeCall(preimage.unwrap());
         if (!cancelled) setInnerCall(decoded);
       } else {
-        // The row was reused for a different motion, or the preimage is gone.
+        // No text for this motion: forget the one from the motion shown before.
         setInnerCall(null);
       }
     })();

@@ -8,15 +8,11 @@ import ProposalErrorBoundary from '../MotionSummary/ProposalErrorBoundary';
 import useMotionTitle from '../MotionSummary/useMotionTitle';
 import styles from './state.module.scss';
 
-/*
- * A motion in the Liberland State design language: a hairline card with the
- * tally drawn as seats, the threshold marked on the bar, the time left, and
- * what passing it would actually do.
+/**
+ * The card of one motion in the State design language.
  *
- * This is markup only. Whether the motion can be closed, whether this member
- * has already voted and what each button dispatches are computed by
- * useMotionActions in Motion and passed in, so the two languages cannot drift
- * on anything that touches the chain.
+ * It only draws. Motion decides what the person can do and passes it in, so the
+ * card cannot differ from the Ledger one in anything that reaches the chain.
  */
 function StateMotion({
   motion,

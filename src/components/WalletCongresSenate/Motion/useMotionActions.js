@@ -2,14 +2,15 @@ import { useDispatch, useSelector } from 'react-redux';
 import { blockchainSelectors } from '../../../redux/selectors';
 import { walletAddress } from '../../../redux/selectors/congress';
 
-/*
- * Everything a motion lets the signed-in member do, decided in one place.
+/**
+ * What the signed-in person can do with a motion, and the functions that do it.
  *
- * Three screens now offer these buttons — the Ledger card, the State card and
- * the motion's own page — and all three must agree on when a motion can be
- * closed and what each button dispatches. The two close paths are genuinely
- * different and must stay so: closing a passed motion sends no wallet
- * address, closing a rejected one does.
+ * Shared by the Ledger and State cards, so both offer the same buttons and send
+ * the same actions. It does not check membership; the cards show the buttons
+ * only to members.
+ *
+ * @param voteMotion  action creator for voting in the right chamber
+ * @param closeMotion action creator for closing in the right chamber
  */
 export default function useMotionActions({
   proposal, voting, voteMotion, closeMotion, membersCount,
@@ -21,6 +22,7 @@ export default function useMotionActions({
   const isClosable = voting.ayes.length >= threshold;
   const isClosableNaye = voting.nays.length > membersCount - threshold;
 
+  // A member can still change their vote, so only the same vote again is not offered.
   const votedAye = voting.ayes.map((v) => v.toString()).includes(userAddress);
   const votedNay = voting.nays.map((v) => v.toString()).includes(userAddress);
 

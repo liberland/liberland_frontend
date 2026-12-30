@@ -14,18 +14,13 @@ import {
   contractTasks, electionTask, motionTasks, referendumTasks, sortTasks,
 } from '../utils/pendingTasks';
 
-/*
- * Everything the dApp is currently waiting on this person for.
+/**
+ * Fetches everything the task list on the dashboard needs and returns the tasks.
  *
- * The landing screen is the one page every session starts on, so this is what
- * gets fetched there. Each source is asked for only when it can produce
- * something: chamber motions are fetched after membership is known, because a
- * citizen who sits on neither chamber would otherwise pay for a query whose
- * every result is discarded.
+ * The rules for what counts as a task are in utils/pendingTasks.js.
  *
- * Nothing here blocks the screen. The list grows as the chain answers, which
- * is why the panel reports that it is still looking rather than claiming an
- * empty list the moment it mounts.
+ * @returns `{ tasks, isLoading, isSignedIn }`; `tasks` is sorted and grows as the
+ *   answers arrive
  */
 export default function usePendingTasks() {
   const dispatch = useDispatch();
@@ -40,6 +35,7 @@ export default function usePendingTasks() {
   const isSenateMember = useSelector(senateSelectors.userIsMember);
   const myContracts = useSelector(contractsSelectors.selectorMyContracts);
 
+  // 1.1 Fetch the data, again whenever the person switches wallets.
   useEffect(() => {
     dispatch(democracyActions.getDemocracy.call());
     dispatch(congressActions.getMembers.call());
@@ -47,8 +43,8 @@ export default function usePendingTasks() {
     dispatch(contractsActions.getMyContracts.call());
   }, [dispatch, walletAddress]);
 
-  // Motions cost a query per proposal, and only a member of the chamber can do
-  // anything about one, so they are fetched once membership says it is worth it.
+  // Motions take one query each and only members can act on them, so they are
+  // fetched only after we know the person sits in the chamber.
   useEffect(() => {
     if (isCongressMember) dispatch(congressActions.getMotions.call());
   }, [dispatch, isCongressMember]);
@@ -59,6 +55,7 @@ export default function usePendingTasks() {
 
   const info = democracy?.democracy;
 
+  // 1.2 Turn the data into tasks and 1.3 put the most pressing first.
   const tasks = useMemo(() => sortTasks([
     ...motionTasks({
       motions: congressMotions,
@@ -92,8 +89,8 @@ export default function usePendingTasks() {
     info, myContracts, walletAddress, currentBlock,
   ]);
 
-  // "Nothing is waiting" and "we have not looked yet" are different answers,
-  // and showing the first while the second is true is a lie the user acts on.
+  // The first answer is enough to stop waiting. The other sources may still be on
+  // their way, so an empty list at this point is not final.
   const hasAnswered = Boolean(info) || Boolean(myContracts);
 
   return {
