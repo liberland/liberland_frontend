@@ -2,10 +2,11 @@ import React, { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Flex from 'antd/es/flex';
 import { congressActions } from '../../../redux/actions';
-import { congressSelectors } from '../../../redux/selectors';
+import { congressSelectors, requestStatus } from '../../../redux/selectors';
 import WalletCongresSenateWrapper from '../../WalletCongresSenate/Wrapper';
 import { OfficeType } from '../../../utils/officeTypeEnum';
 import SpendingTable from '../../SpendingTable';
+import EmptyState from '../../EmptyState';
 
 export default function Wallet() {
   const totalBalance = useSelector(congressSelectors.totalBalance);
@@ -15,6 +16,7 @@ export default function Wallet() {
   const userIsMember = useSelector(congressSelectors.userIsMember);
   const balances = useSelector(congressSelectors.balances);
   const spending = useSelector(congressSelectors.spendingSelector);
+  const spendingStatus = useSelector(requestStatus('congress', 'spending'));
   const dispatch = useDispatch();
 
   useEffect(() => {
@@ -46,6 +48,9 @@ export default function Wallet() {
           spending={spending.data}
         />
       ) : null}
+      {spendingStatus === 'failed' && !spending && (
+        <EmptyState title="The spending record could not be read just now." />
+      )}
     </Flex>
   );
 }

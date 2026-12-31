@@ -41,3 +41,4 @@ export {
   routeSelectors,
   ministryFinanceSelector,
 };
+export { requestStatus } from './requests';

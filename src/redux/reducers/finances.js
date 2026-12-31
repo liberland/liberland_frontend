@@ -1,5 +1,6 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { financesActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   loading: false,
@@ -8,9 +9,11 @@ const initialState = {
 
 const financesReducer = handleActions(
   {
+    // The old figures are dropped, so a failed request leaves none behind.
     [financesActions.getFinances.call]: (state) => ({
       ...state,
       loading: true,
+      finances: null,
     }),
 
     [combineActions(
@@ -21,11 +24,6 @@ const financesReducer = handleActions(
       loading: initialState.loading,
     }),
 
-    [financesActions.getFinances.call]: (state) => ({
-      ...state,
-      finances: null,
-    }),
-
     [financesActions.getFinances.success]: (state, action) => ({
       ...state,
       finances: action.payload,
@@ -34,4 +32,6 @@ const financesReducer = handleActions(
   initialState,
 );
 
-export default financesReducer;
+export default trackRequests(financesReducer, {
+  finances: financesActions.getFinances,
+});

@@ -1,6 +1,7 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { BN_ZERO } from '@polkadot/util';
 import { ministryFinanceActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   loading: false,
@@ -97,4 +98,6 @@ const ministryFinanceReducer = handleActions(
   initialState,
 );
 
-export default ministryFinanceReducer;
+export default trackRequests(ministryFinanceReducer, {
+  spending: ministryFinanceActions.ministryFinanceSpending,
+});

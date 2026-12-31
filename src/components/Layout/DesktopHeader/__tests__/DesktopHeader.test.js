@@ -27,7 +27,8 @@ jest.mock('../../../AntdProvider', () => ({
 
 // Stub child components
 jest.mock('../../../Home/ChangeWallet', () => () => <div data-testid="change-wallet" />);
-jest.mock('../../../UserMenu', () => () => <div data-testid="user-menu" />);
+// Not `user-menu`: the header's own account button already has that test id.
+jest.mock('../../../UserMenu', () => () => <div data-testid="login-menu" />);
 
 // Stub antd Dropdown. There are now two dropdowns (the network switcher and the
 // user menu), so distinguish them by their menu items and only surface the
@@ -106,7 +107,7 @@ describe('DesktopHeader', () => {
       useSelector.mockReturnValue(null);
       render(<DesktopHeader />);
       expect(screen.getByText('Liberland')).toBeInTheDocument();
-      expect(screen.getByText('Republic Ledger')).toBeInTheDocument();
+      expect(screen.getByText('State Blockchain')).toBeInTheDocument();
     });
   });
 
@@ -117,7 +118,7 @@ describe('DesktopHeader', () => {
 
     it('renders UserMenu (login button) fallback', () => {
       render(<DesktopHeader />);
-      expect(screen.getByTestId('user-menu')).toBeInTheDocument();
+      expect(screen.getByTestId('login-menu')).toBeInTheDocument();
     });
 
     it('does not render a citizen avatar', () => {
@@ -157,7 +158,7 @@ describe('DesktopHeader', () => {
 
     it('does NOT render UserMenu when named user is logged in', () => {
       render(<DesktopHeader />);
-      expect(screen.queryByTestId('user-menu')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('login-menu')).not.toBeInTheDocument();
     });
 
     it('renders the dropdown with profile and logout options', () => {

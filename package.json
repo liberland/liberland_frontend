@@ -142,5 +142,8 @@
     "hooks": {
       "pre-commit": "npm run precommit"
     }
+  },
+  "resolutions": {
+    "babel-preset-current-node-syntax": "1.0.1"
   }
 }
