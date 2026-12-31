@@ -151,6 +151,7 @@ function Feed() {
         <PendingTasks
           tasks={pending.tasks}
           isLoading={pending.isLoading}
+          hasFailed={pending.hasFailed}
           isSignedIn={pending.isSignedIn}
           limit={6}
         />

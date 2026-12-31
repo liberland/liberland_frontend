@@ -8,6 +8,7 @@ import {
   congressSelectors,
   contractsSelectors,
   democracySelectors,
+  requestStatus,
   senateSelectors,
 } from '../redux/selectors';
 import {
@@ -19,15 +20,16 @@ import {
  *
  * The rules for what counts as a task are in utils/pendingTasks.js.
  *
- * @returns `{ tasks, isLoading, isSignedIn }`; `tasks` is sorted and grows as the
- *   answers arrive
+ * @returns `{ tasks, isLoading, hasFailed, isSignedIn }`
+ *   tasks      sorted; the list grows as the answers arrive
+ *   isLoading  true until every source has answered or failed
+ *   hasFailed  true when a source could not be read, so tasks may be missing
  */
 export default function usePendingTasks() {
   const dispatch = useDispatch();
   const walletAddress = useSelector(blockchainSelectors.userWalletAddressSelector);
   const currentBlock = useSelector(blockchainSelectors.blockNumber);
   const democracy = useSelector(democracySelectors.selectorDemocracyInfo);
-  const isDemocracyLoading = useSelector(democracySelectors.selectorGettingDemocracyInfo);
 
   const congressMotions = useSelector(congressSelectors.motions);
   const isCongressMember = useSelector(congressSelectors.userIsMember);
@@ -89,13 +91,28 @@ export default function usePendingTasks() {
     info, myContracts, walletAddress, currentBlock,
   ]);
 
-  // The first answer is enough to stop waiting. The other sources may still be on
-  // their way, so an empty list at this point is not final.
-  const hasAnswered = Boolean(info) || Boolean(myContracts);
+  // "Nothing to do" may be said only after every source has answered. Motions
+  // are asked for, and waited for, only in the chambers the person sits in.
+  const statuses = [
+    useSelector(requestStatus('democracy', 'democracy')),
+    useSelector(requestStatus('contracts', 'myContracts')),
+    useSelector(requestStatus('congress', 'members')),
+    useSelector(requestStatus('senate', 'members')),
+  ];
+  const congressMotionsStatus = useSelector(requestStatus('congress', 'motions'));
+  const senateMotionsStatus = useSelector(requestStatus('senate', 'motions'));
+  if (isCongressMember) statuses.push(congressMotionsStatus);
+  if (isSenateMember) statuses.push(senateMotionsStatus);
+
+  const isLoading = statuses.some((status) => status !== 'done' && status !== 'failed');
+  // When the chain cannot be read, the referenda request still ends well, only
+  // without the referenda.
+  const lacksReferenda = !info?.crossReferencedReferendumsData;
 
   return {
     tasks,
-    isLoading: !hasAnswered || Boolean(isDemocracyLoading),
+    isLoading,
+    hasFailed: !isLoading && (statuses.includes('failed') || lacksReferenda),
     isSignedIn: Boolean(walletAddress),
   };
 }

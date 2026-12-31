@@ -1,6 +1,7 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { BN_ZERO } from '@polkadot/util';
 import { senateActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   loading: false,
@@ -108,4 +109,7 @@ const senateReducer = handleActions(
   initialState,
 );
 
-export default senateReducer;
+export default trackRequests(senateReducer, {
+  members: senateActions.senateGetMembers,
+  motions: senateActions.senateGetMotions,
+});

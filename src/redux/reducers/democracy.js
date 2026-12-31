@@ -1,5 +1,6 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { democracyActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   democracy: {
@@ -67,4 +68,6 @@ const democracyReducer = handleActions(
   initialState,
 );
 
-export default democracyReducer;
+export default trackRequests(democracyReducer, {
+  democracy: democracyActions.getDemocracy,
+});

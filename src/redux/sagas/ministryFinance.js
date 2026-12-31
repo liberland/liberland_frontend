@@ -30,9 +30,15 @@ function* getWalletWorker() {
   yield put(ministryFinanceActions.ministryFinanceGetWallet.success({ balances, walletAddress, clerksIds }));
 }
 
+// The page says itself that spending could not be read. The error window that
+// `blockchainWatcher` opens would be too much for one missing table.
 function* spendingWorker() {
-  const spending = yield call(fetchMinistryOfFinanceSpending);
-  yield put(ministryFinanceActions.ministryFinanceSpending.success({ data: spending }));
+  try {
+    const spending = yield call(fetchMinistryOfFinanceSpending);
+    yield put(ministryFinanceActions.ministryFinanceSpending.success({ data: spending }));
+  } catch (error) {
+    yield put(ministryFinanceActions.ministryFinanceSpending.failure(error));
+  }
 }
 
 export function* getWalletWatcher() {

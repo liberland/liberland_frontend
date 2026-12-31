@@ -1,5 +1,6 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { contractsActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   loading: false,
@@ -119,4 +120,6 @@ const contractReducer = handleActions(
   initialState,
 );
 
-export default contractReducer;
+export default trackRequests(contractReducer, {
+  myContracts: contractsActions.getMyContracts,
+});

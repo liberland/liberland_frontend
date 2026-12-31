@@ -1,5 +1,6 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { financesActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   loading: false,
@@ -31,4 +32,6 @@ const financesReducer = handleActions(
   initialState,
 );
 
-export default financesReducer;
+export default trackRequests(financesReducer, {
+  finances: financesActions.getFinances,
+});
