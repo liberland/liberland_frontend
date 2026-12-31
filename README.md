@@ -288,10 +288,19 @@ Takes a few seconds and needs no network. CI runs them on every pull request.
 | `src/components/WalletCongresSenate/__tests__/motionHooks.test.js` | Which buttons a member gets, and titles of referenda |
 | `src/components/WalletCongresSenate/__tests__/senateMotions.test.js` | Opening and voting on motions of both chambers, in both designs |
 | `src/components/Feed/__tests__/`, `src/components/Layout/*/__tests__/` | The Ledger dashboard, the sidebar and the header |
-| `src/api/__tests__/`, `src/utils/__tests__/networkHelpers.test.js` | Calls to the backend and switching between networks |
+| `src/api/chain/__tests__/chamber.test.js`, `senate`, `congress`, `treasuryAndBlocks` | How many ayes a motion needs, proposing, closing, elections, what a cancelled call was |
+| `src/api/chain/__tests__/officeSpending.test.js`, `wallet`, `remarks`, `transactions` | Payments: right currency, right office, never without the remark; refused and failed transactions |
+| `src/api/chain/__tests__/legislation.test.js`, `referendumProposals`, `democracy`, `scheduledCalls` | Laws, vetoes, pending repeals, proposing and voting in referenda, planned calls |
+| `src/api/chain/__tests__/identity.test.js`, `companies`, `assets`, `staking` | Long names, voting age, damaged company records, rewards that can be claimed |
+| `src/api/chain/__tests__/dex.test.js`, `contracts`, `nfts`, `land`, `connection` | Trade limits, contract texts and signatures, pictures from IPFS, coordinates |
+| `src/api/__tests__/`, `src/utils/__tests__/networkHelpers.test.js` | Calls to the backend, switching between networks, and that `nodeRpcCall.js` offers all the app imports |
 
-**Not covered:** live data from the chain, signing in a wallet, and how the pages look. Most other
-screens have no tests. Check them by hand with `npm run dev`.
+The tests of the chain layer run against `src/api/chain/__tests__/fakeChain.js`. It gives the answers
+written in the test and keeps every signed transaction, so a test can compare what would be sent.
+
+**Not covered:** a live chain, a real wallet, and how the pages look. The fake chain accepts any call,
+so the tests do not notice when an upgrade of the chain renames one. Most other screens have no
+tests. Check them by hand with `npm run dev`.
 
 ## Default wallets
 
