@@ -24,9 +24,9 @@ npm run build
  
 ## How the program works: the dashboard and motions
 
-Two parts of the frontend are described here. The dashboard (`/home/feed`) tells a person what is
+The dashboard (`/home/feed`) tells a person what is
 waiting for them and what the state is doing. The motion screens show what Congress and the Senate
-are voting on. The rest of the frontend has no scheme yet.
+are voting on.
 
 The rules are plain functions in `src/utils/`. The hooks fetch the data and the components only draw
 it, so both design languages (Ledger and State) show the same answers.
@@ -126,6 +126,149 @@ SHOW THE MOTIONS                                       [MotionsBoard, MotionDeta
   taking down the whole list.
 - Enough ayes or nays decide a motion even after its voting period ends, so "Passing" and "Rejected"
   are checked before "Expired".
+
+## How the program works: the chain layer
+
+Everything the frontend reads from the blockchain or writes to it goes through one door,
+`src/api/nodeRpcCall.js`. The work behind it is done in `src/api/chain/`, one file per area.
+
+Of the frontend, only this layer, the dashboard and the motions have a scheme so far.
+
+**In:** calls from the sagas and screens; the chain's node at the address from `getNetworkRpc`
+**Out:** data for the screens; transactions signed by the person's wallet; names and descriptions of
+referenda sent to the backend; the description of the chain cached in `localStorage`
+
+```
+TALK TO THE CHAIN                                      src/api/nodeRpcCall.js
+|
++-- 1. Connect                                         connection.js, chainTypes.js
+|      IF connected already?                           [getApi]
+|         yes -> use the same connection
+|         no  -> connect, teach it Liberland's own data types, remember the chain's description
+|
++-- 2. Read                                            one file per area, listed below
+|      ask for everything that can be asked at once
+|      take the values out of their wrappers
+|      IF hashes, addresses or compressed data came back?
+|         yes -> look up the name, the call or the text behind them
+|      ON ERROR -> depends on the function: pass the error on, or return something empty
+|
++-- 3. Change something
+    |
+    +-- 3.1 Build the call                             one file per area
+    |
+    +-- 3.2 Wrap it for whoever acts
+    |      IF a person acts for themselves?  -> leave it as it is
+    |      IF an office acts?                -> run it in the name of the office
+    |      IF Congress or the Senate acts?   -> make a motion of it, tree below
+    |      IF it should be decided by referendum?  -> tree below
+    |
+    +-- 3.3 Sign and send                              transactions.js [submitExtrinsic]
+           ask the person's wallet to sign
+           ON ERROR -> the person refused: pass the error on
+           wait until the transaction is in a block
+           IF the call failed inside the block?
+              yes -> reject with the translated reason
+              no  -> return the block and its events
+```
+
+| Area | File in `src/api/chain/` |
+|---|---|
+| Identity, roles, Identity Office | `identity.js` |
+| Balances, transfers, politipool | `wallet.js`, `remarks.js` |
+| Assets and companies | `assets.js`, `companies.js` |
+| Staking and validators | `staking.js` |
+| Referenda and laws | `democracy.js`, `legislation.js`, `referendumProposals.js` |
+| Planned calls and stored texts | `scheduledCalls.js` |
+| Congress and Senate | `chamber.js` (shared), `congress.js`, `senate.js` |
+| Public money | `officeSpending.js`, `treasury.js` |
+| Exchange, contracts, NFTs, land | `dex.js`, `contracts.js`, `nfts.js`, `land.js` |
+| Blocks and pallets | `blocks.js` |
+
+### Motions of a chamber
+
+```
+PROPOSE A MOTION                                       chamber.js [proposeMotion]
+|
++-- 1. Count the ayes it needs                         [majorityThreshold]
+|      more than half of all members
+|
++-- 2. Build the motion and its author's aye           [buildMotion]
+|      the vote needs the motion's number, so take the next free one
+|
++-- 3. Send
+       IF one aye is enough?
+          yes -> send the motion alone, the chain carries it out at once
+          no  -> send motion and aye together
+```
+
+Payments from public money end here too:
+
+```
+SPEND PUBLIC MONEY                                     officeSpending.js [spendFromOffice]
+|
++-- 1. Tie the payment to its remark                   [withRemark]
+|
++-- 2. Hand it to the office
+       Congress            -> plan it for a later block, propose a motion   [congressProposeSpend]
+       Senate              -> propose a motion                              [senateProposeSpend]
+       Ministry of Finance -> pay at once                                   [ministryFinanceSpend]
+```
+
+### Referenda
+
+```
+PROPOSE A REFERENDUM                                   referendumProposals.js
+|
++-- 1. Build the call that would run                   legislation.js
+|      new law, repeal, or new wording                 [buildRepealCall, buildAmendCall]
+|      IF it changes an existing law?  yes -> name the version of the text it is about
+|
++-- 2. Save name, description and link in the backend  [saveDescription]
+|
++-- 3. Propose it
+|      IF a citizen proposes?                          [proposeAsCitizen]
+|         Constitution -> proposal with higher rights
+|         other laws   -> ordinary proposal
+|      IF Congress proposes?                           [proposeAsCongress]
+|         propose a motion that starts the referendum, on a fast track if asked
+|
++-- 4. Store the text of the call on the chain         [buildPreimageStep]
+       IF it is stored already?  yes -> skip
+```
+
+### Reading the laws
+
+```
+READ THE LAWS OF ONE TIER                              legislation.js [getLegislation]
+|
++-- 1. Put the sections together into laws             [groupSections]
+|
++-- 2. Add the citizens' vetoes                        [addVetos]
+|
++-- 3. Collect hashes of everything being decided      [readPendingHashes]
+|      motions of Congress, citizens' proposals, referenda
+|
++-- 4. Mark laws whose repeal is being decided         [addRepeals]
+       FOR EACH law and section
+          build its repeal and take the hash           [buildRepealHashes]
+          IF the hash is among those from step 3?  yes -> mark it
+```
+
+### Decisions
+
+- Only the wallet extension signs. The app builds a transaction and hands it over; it never holds a
+  private key.
+- Everything is imported through `nodeRpcCall.js` and not from `chain/` directly. Tests can then
+  replace the whole chain at one place.
+- A payment and its remark go in one all-or-nothing transaction when public money is spent. In a
+  person's own transfer the money goes through even if the remark fails.
+- Congress and the Senate share `chamber.js`, because the chain runs both by the same rules under two
+  names, `council` and `senate`.
+- Whether a repeal is being decided is found by building the same repeal and comparing hashes. A
+  proposal on the chain is only a hash, so there is nothing else to compare.
+- Planned calls above 10 kB are not downloaded with the list. They can be a whole new version of the
+  chain.
 
 ## Tests
 
