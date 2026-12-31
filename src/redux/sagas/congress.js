@@ -89,9 +89,15 @@ function* applyForCongressWorker() {
   yield put(congressActions.applyForCongress.success());
 }
 
+// The screens say themselves that spending could not be read. The error window
+// that `blockchainWatcher` opens would be too much for one missing panel.
 function* spendingWorker() {
-  const spending = yield call(fetchCongressSpending);
-  yield put(congressActions.congressSpending.success({ data: spending }));
+  try {
+    const spending = yield call(fetchCongressSpending);
+    yield put(congressActions.congressSpending.success({ data: spending }));
+  } catch (error) {
+    yield put(congressActions.congressSpending.failure(error));
+  }
 }
 
 function* getCandidatesWorker() {

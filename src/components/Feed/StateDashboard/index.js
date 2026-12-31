@@ -92,6 +92,7 @@ function StateDashboard({ pending, live }) {
             <PendingTasks
               tasks={pending?.tasks}
               isLoading={pending?.isLoading}
+              hasFailed={pending?.hasFailed}
               isSignedIn={pending?.isSignedIn}
               limit={6}
             />
@@ -131,6 +132,7 @@ StateDashboard.propTypes = {
     // eslint-disable-next-line react/forbid-prop-types
     tasks: PropTypes.array,
     isLoading: PropTypes.bool,
+    hasFailed: PropTypes.bool,
     isSignedIn: PropTypes.bool,
   }),
   // eslint-disable-next-line react/forbid-prop-types

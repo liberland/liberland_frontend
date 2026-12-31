@@ -54,11 +54,12 @@ TaskRow.propTypes = {
 };
 
 /**
- * @param isLoading true while no data has arrived yet
+ * @param isLoading true until every source has answered
+ * @param hasFailed true when a source could not be read, so tasks may be missing
  * @param limit     how many tasks to show; the rest are only counted
  */
 function PendingTasks({
-  tasks, isLoading, isSignedIn, limit,
+  tasks, isLoading, hasFailed, isSignedIn, limit,
 }) {
   const history = useHistory();
   const open = (route) => history.push(route);
@@ -74,6 +75,14 @@ function PendingTasks({
   // Tasks that are already known are shown even while others are still loading.
   if (isLoading && !tasks.length) {
     return <p className={styles.quiet} data-testid="pending-tasks-loading">Checking the chain…</p>;
+  }
+
+  if (!tasks.length && hasFailed) {
+    return (
+      <p className={styles.quiet} data-testid="pending-tasks-failed">
+        Your tasks could not all be read just now. Reload the page to try again.
+      </p>
+    );
   }
 
   if (!tasks.length) {
@@ -97,6 +106,9 @@ function PendingTasks({
           {`and ${hidden} more`}
         </p>
       )}
+      {hasFailed && (
+        <p className={styles.quiet}>Some tasks may be missing, because not everything could be read just now.</p>
+      )}
     </div>
   );
 }
@@ -105,6 +117,7 @@ PendingTasks.propTypes = {
   // eslint-disable-next-line react/forbid-prop-types
   tasks: PropTypes.array,
   isLoading: PropTypes.bool,
+  hasFailed: PropTypes.bool,
   isSignedIn: PropTypes.bool,
   limit: PropTypes.number,
 };

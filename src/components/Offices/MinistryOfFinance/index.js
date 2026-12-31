@@ -2,10 +2,13 @@ import React, { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import Flex from 'antd/es/flex';
 import { ministryFinanceActions, officesActions } from '../../../redux/actions';
-import { blockchainSelectors, ministryFinanceSelector, officesSelectors } from '../../../redux/selectors';
+import {
+  blockchainSelectors, ministryFinanceSelector, officesSelectors, requestStatus,
+} from '../../../redux/selectors';
 import WalletCongresSenateWrapper from '../../WalletCongresSenate/Wrapper';
 import { OfficeType } from '../../../utils/officeTypeEnum';
 import SpendingTable from '../../SpendingTable';
+import EmptyState from '../../EmptyState';
 
 export default function Wallet() {
   const dispatch = useDispatch();
@@ -18,6 +21,7 @@ export default function Wallet() {
   const balances = useSelector(ministryFinanceSelector.balances);
   const clerksIds = useSelector(ministryFinanceSelector.clerksMinistryFinance);
   const spending = useSelector(ministryFinanceSelector.spendingSelector);
+  const spendingStatus = useSelector(requestStatus('ministryFinance', 'spending'));
   const userIsMember = clerksIds?.includes(walletAddress) || false;
 
   useEffect(() => {
@@ -59,6 +63,9 @@ export default function Wallet() {
           spending={spending.data}
         />
       ) : null}
+      {spendingStatus === 'failed' && !spending && (
+        <EmptyState title="The spending record could not be read just now." />
+      )}
     </Flex>
   );
 }

@@ -30,6 +30,16 @@ describe('PendingTasks', () => {
     expect(screen.getByText(/Nothing is waiting on you/)).toBeInTheDocument();
   });
 
+  it('never says there is nothing to do when something could not be read', () => {
+    const { rerender } = render(<PendingTasks isSignedIn hasFailed />);
+    expect(screen.getByText(/could not all be read/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is waiting on you/)).not.toBeInTheDocument();
+
+    rerender(<PendingTasks isSignedIn hasFailed tasks={[task('a')]} />);
+    expect(screen.getByText('Task a')).toBeInTheDocument();
+    expect(screen.getByText(/Some tasks may be missing/)).toBeInTheDocument();
+  });
+
   it('shows known tasks while others are still loading', () => {
     render(<PendingTasks isSignedIn isLoading tasks={[task('a')]} />);
 

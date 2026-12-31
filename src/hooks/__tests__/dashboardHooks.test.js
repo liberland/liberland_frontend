@@ -62,14 +62,69 @@ describe('usePendingTasks', () => {
     expect(requests).toContain('SENATE_GET_MOTIONS/call');
   });
 
-  it('is loading until the first answer arrives', () => {
-    const { result, setState } = runHook(usePendingTasks, EMPTY);
+  /** The state of the store after the given requests ended this way. */
+  const after = (statuses, changes = {}) => ({
+    ...EMPTY,
+    ...changes,
+    democracy: { ...EMPTY.democracy, ...changes.democracy, requests: { democracy: statuses.democracy } },
+    congress: {
+      ...EMPTY.congress,
+      ...changes.congress,
+      requests: { members: statuses.congressMembers, motions: statuses.congressMotions },
+    },
+    senate: { ...EMPTY.senate, requests: { members: statuses.senateMembers } },
+    contracts: { ...EMPTY.contracts, ...changes.contracts, requests: { myContracts: statuses.contracts } },
+  });
+  const ALL_DONE = {
+    democracy: 'done', congressMembers: 'done', senateMembers: 'done', contracts: 'done',
+  };
+  const REFERENDA = { democracy: { democracy: { democracy: { crossReferencedReferendumsData: [] } } } };
+
+  it.each(['democracy', 'congressMembers', 'senateMembers', 'contracts'])(
+    'is loading until %s has answered',
+    (missing) => {
+      // With one answer missing, "nothing is waiting on you" could be untrue.
+      const state = after({ ...ALL_DONE, [missing]: 'loading' }, REFERENDA);
+
+      expect(runHook(usePendingTasks, state).result.current).toMatchObject({ isLoading: true, hasFailed: false });
+    },
+  );
+
+  it('is ready once everything has answered', () => {
+    const { result } = runHook(usePendingTasks, after(ALL_DONE, REFERENDA));
+
+    expect(result.current).toMatchObject({ isLoading: false, hasFailed: false, tasks: [] });
+  });
+
+  it('is loading before any request has been sent', () => {
+    // The first drawing happens before the requests go out.
+    expect(runHook(usePendingTasks, EMPTY).result.current.isLoading).toBe(true);
+  });
+
+  it('waits for motions of a chamber only when the person sits in it', () => {
+    const asMember = { ...REFERENDA, congress: { members: [{ member: ME }] } };
+
+    expect(runHook(usePendingTasks, after(ALL_DONE, asMember)).result.current.isLoading).toBe(true);
+    expect(runHook(usePendingTasks, after({ ...ALL_DONE, congressMotions: 'done' }, asMember)).result.current.isLoading)
+      .toBe(false);
+  });
+
+  it('shows known tasks while the rest is loading', () => {
+    const contracts = { myContracts: [{ contractId: '1', parties: [ME] }] };
+
+    const { result } = runHook(usePendingTasks, after({ contracts: 'done' }, { contracts }));
+
     expect(result.current.isLoading).toBe(true);
-
-    setState({ ...EMPTY, contracts: { myContracts: [{ contractId: '1', parties: [ME] }] } });
-
-    expect(result.current.isLoading).toBe(false);
     expect(result.current.tasks.map(({ key }) => key)).toEqual(['contract-1']);
+  });
+
+  it('says when something could not be read', () => {
+    const failed = after({ ...ALL_DONE, contracts: 'failed' }, REFERENDA);
+    // A failed chain query ends as a success without the referenda.
+    const withoutReferenda = after(ALL_DONE, { democracy: { democracy: { democracy: {} } } });
+
+    expect(runHook(usePendingTasks, failed).result.current).toMatchObject({ isLoading: false, hasFailed: true });
+    expect(runHook(usePendingTasks, withoutReferenda).result.current.hasFailed).toBe(true);
   });
 
   it('knows whether a wallet is connected', () => {
@@ -86,18 +141,23 @@ describe('useRepublicLive', () => {
   });
 
   it('tells a failed request from one that is still running', () => {
-    // Otherwise the panel would say "Reading…" forever.
-    const running = { ...EMPTY, finances: { finances: null, loading: true } };
-    const { result, setState } = runHook(useRepublicLive, running);
-    expect(result.current.figuresFailed).toBe(false);
+    // Otherwise the panel would say "Reading…" forever, or "nothing" after a failure.
+    const withStatus = (status) => ({
+      ...EMPTY,
+      democracy: { ...EMPTY.democracy, requests: { democracy: status } },
+      congress: { ...EMPTY.congress, requests: { spending: status } },
+      finances: { ...EMPTY.finances, requests: { finances: status } },
+    });
+    const { result, setState } = runHook(useRepublicLive, withStatus('loading'));
+    expect(result.current).toMatchObject({ agendaFailed: false, spendingFailed: false, figuresFailed: false });
 
-    setState(EMPTY);
+    setState(withStatus('failed'));
 
-    expect(result.current.figuresFailed).toBe(true);
+    expect(result.current).toMatchObject({ agendaFailed: true, spendingFailed: true, figuresFailed: true });
   });
 
   it('hands over the figures once they arrive', () => {
-    const { result, setState } = runHook(useRepublicLive, { ...EMPTY, finances: { finances: null, loading: true } });
+    const { result, setState } = runHook(useRepublicLive, EMPTY);
 
     setState({
       ...EMPTY,

@@ -1,6 +1,7 @@
 import { handleActions, combineActions } from 'redux-actions';
 import { BN_ZERO } from '@polkadot/util';
 import { congressActions } from '../actions';
+import trackRequests from './trackRequests';
 
 const initialState = {
   codeName: 'councilAccount',
@@ -160,4 +161,8 @@ const congressReducer = handleActions(
   initialState,
 );
 
-export default congressReducer;
+export default trackRequests(congressReducer, {
+  members: congressActions.getMembers,
+  motions: congressActions.getMotions,
+  spending: congressActions.congressSpending,
+});

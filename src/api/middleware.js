@@ -62,7 +62,8 @@ const fetchSpending = async (wallet, skip, take) => {
   } catch (e) {
     // eslint-disable-next-line no-console
     console.error(e);
-    return [];
+    // An empty list would mean that nothing was spent.
+    throw e;
   }
 };
 

@@ -1,32 +1,12 @@
-import {
-  useEffect, useMemo, useRef, useState,
-} from 'react';
+import { useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { congressActions, financesActions } from '../redux/actions';
 import {
-  blockchainSelectors, congressSelectors, democracySelectors, financesSelectors,
+  blockchainSelectors, congressSelectors, democracySelectors, financesSelectors, requestStatus,
 } from '../redux/selectors';
 import {
   formatPercent, readFigures, readScheduledCalls, readSpending,
 } from '../utils/republicLive';
-
-/**
- * True once a request has finished, whether it succeeded or not.
- *
- * Without it, a request that failed would look the same as one still running,
- * and the panel would say "Reading…" forever.
- */
-function useSettled(isLoading) {
-  const [settled, setSettled] = useState(false);
-  const wasLoading = useRef(false);
-
-  useEffect(() => {
-    if (wasLoading.current && !isLoading) setSettled(true);
-    wasLoading.current = Boolean(isLoading);
-  }, [isLoading]);
-
-  return settled;
-}
 
 /**
  * Fetches the data for the "The republic, live" panel and returns rows ready to draw.
@@ -38,22 +18,17 @@ export default function useRepublicLive() {
   const dispatch = useDispatch();
   const currentBlock = useSelector(blockchainSelectors.blockNumber);
   const democracy = useSelector(democracySelectors.selectorDemocracyInfo);
-  const democracyLoading = useSelector(democracySelectors.selectorGettingDemocracyInfo);
+  const democracyStatus = useSelector(requestStatus('democracy', 'democracy'));
   const spending = useSelector(congressSelectors.spendingSelector);
-  const spendingLoading = useSelector(congressSelectors.isLoading);
+  const spendingStatus = useSelector(requestStatus('congress', 'spending'));
   const finances = useSelector(financesSelectors.selectorFinances);
-  const financesLoading = useSelector(financesSelectors.selectorIsLoading);
+  const financesStatus = useSelector(requestStatus('finances', 'finances'));
 
   // 2.1 Fetch spending and statistics. Both come from the middleware, not the chain.
   useEffect(() => {
     dispatch(financesActions.getFinances.call());
     dispatch(congressActions.congressSpending.call());
   }, [dispatch]);
-
-  // The Congress flag covers every Congress request, not only spending.
-  const democracySettled = useSettled(democracyLoading);
-  const spendingSettled = useSettled(spendingLoading);
-  const financesSettled = useSettled(financesLoading);
 
   // 2.2 Turn the data into rows.
   const scheduled = useMemo(
@@ -70,12 +45,12 @@ export default function useRepublicLive() {
     // Single figures for the summary at the top of the dashboard.
     stakerApy: formatPercent(finances?.stakerApyWeeklyPayouts),
     openReferenda: democracy?.democracy?.crossReferencedReferendumsData?.length ?? null,
-    // Why a list is empty: `has…` means the answer arrived, `…Failed` that it never will.
+    // Why a list is empty: `has…` means the answer arrived, `…Failed` that it could not be read.
     hasAgenda: Boolean(democracy?.democracy),
     hasSpending: Boolean(spending),
     hasFigures: Boolean(finances),
-    agendaFailed: democracySettled && !democracy?.democracy,
-    spendingFailed: spendingSettled && !spending,
-    figuresFailed: financesSettled && !finances,
+    agendaFailed: democracyStatus === 'failed' && !democracy?.democracy,
+    spendingFailed: spendingStatus === 'failed' && !spending,
+    figuresFailed: financesStatus === 'failed' && !finances,
   };
 }

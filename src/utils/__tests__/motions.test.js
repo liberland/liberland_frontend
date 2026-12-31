@@ -70,6 +70,8 @@ describe('blocksToText', () => {
     [14400, '1d'],
     [14410, '1d'], // minutes are dropped once there are whole days
     [15000, '1d 1h'],
+    [432000, '30d'],
+    [1000000, '69d 10h'], // longer than a month: months used to be left out
   ])('writes %i blocks as "%s"', (blocks, expected) => {
     expect(blocksToText(blocks)).toBe(expected);
   });
@@ -140,6 +142,7 @@ describe('motionTitle', () => {
     ['a referendum by its hash', call('democracy', 'externalPropose', LOOKUP), 'Put 0xf0964665…7f29 to referendum'],
     ['a blacklisted proposal', call('democracy', 'blacklist', HASH), 'Blacklist proposal 0xf0964665…7f29'],
     ['several calls by the first', batch(newLaw(), newLaw(), newLaw()), 'Settlement Act — new Law 2026/4 + 2 more'],
+    ['an empty batch', batch(), 'Batch of calls'],
     ['a change of members', call('council', 'setMembers'), 'Set the chamber’s members'],
     ['an unknown call by its technical name', call('system', 'setCode'), 'system.setCode'],
     ['a transfer from an unknown module', call('nfts', 'transfer'), 'nfts.transfer'],

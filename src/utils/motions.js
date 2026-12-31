@@ -11,7 +11,6 @@
  * Nothing here fetches or changes anything. The numbered sections follow
  * "Motions" in the README.
  */
-import { intervalToDuration } from 'date-fns';
 import {
   isAddLegislation,
   isAmendLegislation,
@@ -33,6 +32,9 @@ import { tryParseMaybeHexFromHuman } from './legislation';
 
 /** Wrappers are opened at most this many levels deep, so that a malformed call cannot recurse forever. */
 const MAX_WRAPPER_DEPTH = 6;
+
+const MINUTE_MILIS = 60 * 1000;
+const MINUTES_PER_DAY = 24 * 60;
 
 /** Every status a motion can have. `hint` is the tooltip. */
 export const MOTION_STATUS = {
@@ -77,13 +79,16 @@ export function blocksUntil(block, currentBlock) {
   return block - Number(currentBlock);
 }
 
-/** A number of blocks as time: "2d 4h", "40m", "under a minute" or "ended". Null stays null. */
+/** A number of blocks as time: "69d 10h", "2h 5m", "under a minute" or "ended". Null stays null. */
 export function blocksToText(blocks) {
   if (blocks == null || Number.isNaN(blocks)) return null;
   if (blocks <= 0) return 'ended';
 
-  const { days, hours, minutes } = intervalToDuration({ start: 0, end: blocks * blockDurationMilis });
-  // Months are not read, so a span longer than a month would show only its remainder.
+  const totalMinutes = Math.floor((blocks * blockDurationMilis) / MINUTE_MILIS);
+  const days = Math.floor(totalMinutes / MINUTES_PER_DAY);
+  const hours = Math.floor((totalMinutes % MINUTES_PER_DAY) / 60);
+  const minutes = totalMinutes % 60;
+
   const parts = [];
   if (days) parts.push(`${days}d`);
   if (hours) parts.push(`${hours}h`);
@@ -259,6 +264,7 @@ export function motionTitle(outerCall) {
     // Several calls in one motion: name the first and count the others.
     case 'batchAll':
     case 'batch':
+      if (!args?.[0]?.length) return 'Batch of calls';
       return titleOr('Batch of calls', () => `${motionTitle(args[0][0])} + ${args[0].length - 1} more`);
 
     case 'setMembers':
