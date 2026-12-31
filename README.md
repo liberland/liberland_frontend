@@ -143,6 +143,7 @@ Takes a few seconds and needs no network. CI runs them on every pull request.
 | `src/hooks/__tests__/dashboardHooks.test.js` | What the dashboard fetches and for whom, and how it recognises a failed request |
 | `src/components/RepublicLive/__tests__/`, `src/components/PendingTasks/__tests__/` | Messages for empty lists, links of the rows |
 | `src/components/WalletCongresSenate/__tests__/motionHooks.test.js` | Which buttons a member gets, and titles of referenda |
+| `src/components/WalletCongresSenate/__tests__/senateMotions.test.js` | Opening and voting on motions of both chambers, in both designs |
 | `src/components/Feed/__tests__/`, `src/components/Layout/*/__tests__/` | The Ledger dashboard, the sidebar and the header |
 | `src/api/__tests__/`, `src/utils/__tests__/networkHelpers.test.js` | Calls to the backend and switching between networks |
 
