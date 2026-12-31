@@ -4,7 +4,7 @@ import { useHistory, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import Spin from 'antd/es/spin';
 import { blockchainSelectors } from '../../../redux/selectors';
-import { readMotion } from '../../../utils/motions';
+import { readMotion, unwrapIfNeeded } from '../../../utils/motions';
 import Motion from '../Motion';
 import Button from '../../Button/Button';
 import EmptyState from '../../EmptyState';
@@ -63,8 +63,8 @@ function MotionDetail({
         chamber={chamber}
         membersCount={found.membersCount}
         proposal={found.proposal.toString()}
-        proposalOf={found.proposalOf.unwrap()}
-        voting={found.voting.unwrap()}
+        proposalOf={unwrapIfNeeded(found.proposalOf)}
+        voting={unwrapIfNeeded(found.voting)}
         voteMotion={voteMotion}
         closeMotion={closeMotion}
       />

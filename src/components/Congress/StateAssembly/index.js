@@ -8,6 +8,7 @@ import {
 } from '../../../redux/selectors';
 import { congressActions, senateActions, identityActions } from '../../../redux/actions';
 import { formatMerits } from '../../../utils/walletHelpers';
+import { unwrapIfNeeded } from '../../../utils/motions';
 import Motion from '../../WalletCongresSenate/Motion';
 import { MotionProvider } from '../../WalletCongresSenate/ContextMotions';
 import Button from '../../Button/Button';
@@ -51,8 +52,8 @@ function Column({
               chamber={chamber}
               membersCount={membersCount}
               proposal={proposal.toString()}
-              proposalOf={proposalOf.unwrap()}
-              voting={voting.unwrap()}
+              proposalOf={unwrapIfNeeded(proposalOf)}
+              voting={unwrapIfNeeded(voting)}
               voteMotion={onVote}
               closeMotion={onClose}
             />

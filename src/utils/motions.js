@@ -92,6 +92,13 @@ export function blocksToText(blocks) {
   return parts.length ? parts.join(' ') : 'under a minute';
 }
 
+/**
+ * The value inside an optional value from the chain, or the value itself when it
+ * is already unwrapped. Congress motions arrive the first way, Senate motions
+ * the second, and both are shown by the same components.
+ */
+export const unwrapIfNeeded = (value) => (value?.unwrap ? value.unwrap() : value);
+
 /** An address as text. The chain library gives an object, other sources give text. */
 const addressOf = (entry) => entry?.toString?.() ?? String(entry);
 
@@ -399,8 +406,8 @@ export function describeFate(outerCall) {
  */
 export function readMotion(motion, currentBlock) {
   const { proposal, proposalOf, voting } = motion;
-  const call = proposalOf?.unwrap ? proposalOf.unwrap() : proposalOf;
-  const tally = voting?.unwrap ? voting.unwrap() : voting;
+  const call = unwrapIfNeeded(proposalOf);
+  const tally = unwrapIfNeeded(voting);
 
   const ayes = tally?.ayes ?? [];
   const nays = tally?.nays ?? [];
